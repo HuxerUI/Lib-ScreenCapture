@@ -15,8 +15,15 @@ if (HUXERUI_PROJECT_PLAN_ONLY)
     return()
 endif ()
 
+if (ANDROID OR IOS OR HUXERUI_LIBRARY_GRAPH_ONLY)
+    add_subdirectory(mobile)
+endif ()
+if (ANDROID OR IOS)
+    return()
+endif ()
+
 if (NOT (WIN32 OR (APPLE AND NOT IOS) OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
-    message(FATAL_ERROR "Lib-ScreenCapture requires a Windows, macOS, or Linux target")
+    message(FATAL_ERROR "Lib-ScreenCapture supports Windows, macOS, Linux, Android, and iOS")
 endif ()
 
 file(GLOB_RECURSE LIBRARY_SOURCE_FILES CONFIGURE_DEPENDS

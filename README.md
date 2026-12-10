@@ -1,19 +1,30 @@
 # Lib-ScreenCapture
 
-Lib-ScreenCapture is a C++20 library for display and window capture on Windows, macOS, and Linux, with optional
-desktop recording. It retains the latest full frame so a HuxerUI `ExternalTexture` preview and on-demand `Bitmap`
-reads can share one capture session. Applications link `HuxerUI::DesktopCapture` and use the
-`huxerui::desktop_capture` namespace.
-[HuxerUI](https://github.com/HuxerUI/HuxerUI) · [Public API](include/huxerui/desktop_capture.h)
+Lib-ScreenCapture is a C++20 HuxerUI library that captures displays and windows on Windows, macOS, and Linux
+and records MP4 on desktop, Android, and iOS. A desktop capture session shares its latest frame between an
+`ExternalTexture` preview, on-demand `Bitmap` reads, and desktop recording.
+[HuxerUI SDK](https://github.com/HuxerUI/HuxerUI)
 
 ## Integration
 
-Use CMake 3.20 or later and load the HuxerUI SDK with `find_package(HuxerUI CONFIG REQUIRED)`. After creating
-your application target, add **one** of the following declarations. Replace `my_app` with the target name.
+Use CMake 3.20 or later and load the HuxerUI SDK with `find_package(HuxerUI CONFIG REQUIRED)`.
+Choose the target for the feature you use.
+
+| Feature | CMake target | Public header | C++ namespace |
+| --- | --- | --- | --- |
+| Desktop capture | `HuxerUI::DesktopCapture` | [`huxerui/desktop_capture.h`](include/huxerui/desktop_capture.h) | `huxerui::desktop_capture` |
+| Desktop recording | `HuxerUI::DesktopRecording` | [`huxerui/desktop_recording.h`](include/huxerui/desktop_recording.h) | `huxerui::desktop_capture` |
+| Mobile recording | `HuxerUI::MobileRecording` | [`huxerui/mobile_recording.h`](include/huxerui/mobile_recording.h) | `huxerui::mobile_capture` |
+
+For desktop recording, use `set(HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING ON)` before the first call that adds the library.
+`HuxerUI::DesktopRecording` links `HuxerUI::DesktopCapture` transitively.
+
+After creating your application target, use one of the forms below. Replace `my_app` with your target name and
+`HuxerUI::DesktopCapture` with the library target you need.
 
 ### Git tag
 
-Replace `<release-tag>` with the plain name of a published Git tag that contains the library sources.
+Replace `<release-tag>` with the plain name of a published Git tag that includes your chosen target.
 [Git tags](https://github.com/HuxerUI/Lib-ScreenCapture/tags)
 
 ```cmake
@@ -26,7 +37,7 @@ huxerui_use_library(my_app
 
 ### Git commit
 
-Replace `<full-commit-sha>` with the full 40-character SHA of a commit that contains the library sources.
+Replace `<full-commit-sha>` with the full 40-character SHA of a commit that includes your chosen target.
 [Commit history](https://github.com/HuxerUI/Lib-ScreenCapture/commits/main/)
 
 ```cmake
@@ -48,7 +59,7 @@ huxerui_use_library(my_app
 )
 ```
 
-## Quick start
+## Desktop capture
 
 List sources with `EnumerateSources()` and pass the user's selection to `DesktopCaptureSession::Start()`.
 On Wayland, the entry returned by enumeration opens the system source picker. In GTK applications, query
@@ -87,7 +98,7 @@ Keep the session returned by `StartCapture()` alive while sampling. Capture star
 Read `GetStatus()` to track startup, picker cancellation, permission errors, and source loss. `Stop()`
 joins the worker and releases capture resources. A retained `CapturedFrame` remains readable after the session stops.
 
-## Frames and regions
+### Frames and regions
 
 `LatestFrame()` retains the latest full frame as immutable, top-down RGBA8 pixels at scale 1. Hold a single
 `CapturedFrame` to read several regions from the same revision. A full-frame `ReadBitmap()` shares pixel storage,
@@ -115,7 +126,7 @@ map the sampling rectangle from client DIPs to the backend's desktop coordinates
 as the window moves, resizes, or changes DPI. Pass the `NativeWindowId` of each owned window to omit through
 `CaptureSessionOptions::exclude` when starting display capture.
 
-## Platform support
+### Platform support
 
 | Platform | Capture sources | Desktop coordinates | Own-window exclusion from display capture |
 | --- | --- | --- | --- |
@@ -132,21 +143,11 @@ in BGRx, BGRA, RGBx, or RGBA format.
 On Windows, the display affinity set for excluded windows also applies to other compatible capture tools
 while the session is active.
 
-## Recording
+## Desktop recording
 
-Set `HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING=ON` before adding the library, then link the optional
-`HuxerUI::DesktopRecording` target. Include [`<huxerui/desktop_recording.h>`](include/huxerui/desktop_recording.h).
-The target uses Lib-Media for H.264, AAC, and MP4 output and Lib-AudioCapture for microphone input.
+`HuxerUI::DesktopRecording` uses Lib-Media for H.264, AAC, and MP4 output and Lib-AudioCapture for microphone input.
 On Linux, install the libpulse development package and the GStreamer video plugins that provide
 `x264enc` and `h264parse`. Recording audio also requires `avenc_aac` and `aacparse`.
-
-```cmake
-set(HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING ON)
-huxerui_use_library(my_app
-    TARGET HuxerUI::DesktopRecording
-    PATH "${CMAKE_CURRENT_SOURCE_DIR}/../Lib-ScreenCapture"
-)
-```
 
 Pass a shared, running `DesktopCaptureSession` to `DesktopRecorder` and launch `RecordAsync()` on the
 application thread with a new output file. The recorder uses the specified region of the full frame and continues
@@ -162,17 +163,36 @@ PipeWire compatibility service. The selected-source audio scope and macOS system
 When both audio sources are selected, the recorder aligns them on the recording timeline and mixes them into
 one stereo AAC track. The application owns microphone permission and recording controls.
 
-Recording verification covers X11 preview export with system audio and synthetic microphone mixing, and Windows
-H.264 and MP4 output with test frames at 2560 × 1600 and 3840 × 2160. Wayland and macOS recording are pending
-runtime verification.
+## Mobile recording
 
-## Preview
+Query `QueryRecordingCapabilities(scope)` before offering a capture scope or its audio inputs. Launch
+`MobileRecorder::RecordAsync()` from the presenting window on the application thread, with a new local output
+path. Call `RequestStop()` when the user finishes recording and await the original task for the finalized MP4.
+Use `GetStatus()` for the current phase and recorded video duration.
 
-The [preview application](examples/preview) demonstrates live capture, region selection, Bitmap readback,
-and a transparent QR scanner. Run it from a library checkout with the HuxerUI CLI. Use the platform name for
-your host.
+| Platform | Backend | Capture scopes |
+| --- | --- | --- |
+| Android 10 or later | MediaProjection | `SystemSelection`. The system determines whether to offer the full display or a single app. |
+| iOS and iPadOS 27 or later, built with the 27 SDK or later | ScreenCaptureKit | `SystemSelection`, `CurrentApplication` |
+| Other supported iOS and iPadOS configurations | ReplayKit | `CurrentApplication` |
+
+- **Android.** The library package provides the foreground service and manifest permissions. Add
+  `huxerui::mobile_capture::Install` to `AppOptions::application_hooks`, and obtain `Permission::Microphone`
+  (`RECORD_AUDIO`) before requesting either audio input. Android evaluates playback audio eligibility separately
+  from video source selection and mixes the enabled inputs into one mono AAC track.
+- **iOS and iPadOS.** Set `NSMicrophoneUsageDescription` when recording the microphone. With ScreenCaptureKit,
+  also provide `NSScreenCaptureUsageDescription`. For background display capture, add `screen-capture` to
+  `UIBackgroundModes` and include `audio` if recording the microphone in the background. ReplayKit writes the
+  application's audio and the microphone as separate tracks when both inputs are enabled.
+
+## Examples
+
+### Desktop preview
+
+Run the [desktop preview](examples/preview) with the HuxerUI CLI. Use the platform name for your host.
 
 ```sh
+cd examples/preview
 huxerui run windows
 ```
 
@@ -183,11 +203,28 @@ On Wayland, open the system picker with **Choose source**. On X11, select a sour
 Then draw a rectangle around the code in the fitted preview.
 The example generates the sample and decodes the captured region with [Lib-QRCode](https://github.com/HuxerUI/Lib-QRCode).
 
-The standalone Preview also enables desktop recording. Start a capture, choose the available audio inputs, and select
+The standalone preview also enables desktop recording. Start a capture, choose the available audio inputs, and select
 **Record MP4**. Select **Finish recording** and **Save MP4** to export the finalized file. When building the preview
 from the library root, enable `HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING` to include those controls.
 
-### Verification
+### Mobile preview
+
+The [mobile preview](examples/mobile_preview) includes Android and iOS host configuration. Run it from its example
+directory.
+
+```sh
+cd examples/mobile_preview
+huxerui run android
+```
+
+On macOS, list paired Apple devices with `huxerui devices ios` and run `huxerui run ios --device <id>`.
+
+Choose a scope and audio inputs, then select **Record MP4**. Select **Change background** during recording to add a
+visible change to the video. Select **Stop**, wait for finalization, and select **Save MP4**.
+
+## Verification
+
+### Desktop capture
 
 Build the example and the Windows or Linux verification executable by running these commands from the library root.
 
@@ -214,6 +251,15 @@ xvfb-run -a env GDK_BACKEND=x11 build/verify/tests/desktop_capture_verify
 
 Mixed-DPI checks cover simulated scale factors of 1.25 and 2, negative origins, and clipping. Verification on a
 physical mixed-DPI display setup is pending.
+
+### Recording
+
+- **Windows** verified H.264 and MP4 output with test frames at 2560 × 1600 and 3840 × 2160.
+- **Linux X11** verified preview export with system audio and synthetic microphone mixing.
+- **Android 16** verified recording and export from the preview on a physical device. The exported 864 × 1920 video
+  ran for about 4.4 seconds and decoded successfully through the end. Both audio inputs were enabled and the file
+  contained one mono AAC track.
+- **macOS and Wayland** runtime verification is pending. **iOS and iPadOS** build and device verification are pending.
 
 ## License
 

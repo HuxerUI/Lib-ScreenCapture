@@ -1,1 +1,3 @@
 examples/preview/platform/linux/package/AppRun text eol=lf
+examples/mobile_preview/platform/android/gradlew text eol=lf
+examples/mobile_preview/platform/ios/Scripts/*.sh text eol=lf
