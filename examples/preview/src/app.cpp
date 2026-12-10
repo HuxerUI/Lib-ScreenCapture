@@ -14,6 +14,10 @@
 #include <huxerui/huxerui.h>
 #include <huxerui/qrcode.h>
 
+#if defined(HUXERUI_DESKTOP_CAPTURE_PREVIEW_RECORDING)
+#include <huxerui/desktop_recording.h>
+#endif
+
 #include "qr_capture.h"
 
 namespace {
@@ -34,7 +38,7 @@ struct SourceList {
 };
 
 struct Model {
-  std::unique_ptr<capture::DesktopCaptureSession> session;
+  std::shared_ptr<capture::DesktopCaptureSession> session;
   std::optional<WindowHandle> background;
   std::optional<capture::CaptureRegion> scan_region;
   std::uintptr_t followed_display = 0;
@@ -188,6 +192,113 @@ std::string ReadBitmap(const capture::DesktopCaptureSession* session, capture::C
   return "No pixels in selection";
 }
 
+#if defined(HUXERUI_DESKTOP_CAPTURE_PREVIEW_RECORDING)
+[[huxerui::composable]] View RecordingControls(std::shared_ptr<capture::DesktopCaptureSession> session,
+                                               capture::CaptureRegion region, bool ready) {
+  const auto app = UseApplication();
+  const auto tasks = UseTaskScope();
+  const auto picker = UseService<FilePicker>();
+  const auto use_microphone = UseState(false);
+  const auto use_system_audio = UseState(false);
+  const auto system_audio_available = UseState(false);
+  const auto authorizing = UseState(false);
+  const auto saving = UseState(false);
+  const auto recorder = UseState(std::shared_ptr<capture::DesktopRecorder>{});
+  const auto output = UseState(std::optional<File>{});
+  const auto message = UseState(std::string{});
+  const auto microphone = audio::UseAudioCapture({.active = use_microphone});
+  const auto microphone_status = microphone.Status();
+  const std::shared_ptr<capture::DesktopRecorder>& current = recorder;
+  const std::optional<File>& last_file = output;
+  const std::string& feedback = message;
+  const bool microphone_enabled = use_microphone;
+  const bool busy = current || authorizing || saving;
+  const bool can_start = ready && !busy &&
+      (!microphone_enabled || microphone_status.state == audio::SessionState::Running);
+
+  Lifecycle([=]() -> std::function<void()> {
+    system_audio_available = false;
+    if (!session || !ready) return [] {};
+    const auto query = tasks.Launch([=]() -> Task<void> {
+      const auto scopes = co_await RunWorker([session] { return capture::QuerySystemAudioScopes(*session); });
+      system_audio_available = std::ranges::find(scopes, capture::SystemAudioScope::DefaultOutputDevice) != scopes.end();
+    });
+    return [query] { query.Cancel(); };
+  }, session, ready);
+
+  return Column {
+    Row {
+      Checkbox("Microphone", use_microphone).OnChanged([=](bool enabled) {
+        if (!enabled) {
+          use_microphone = false;
+          return;
+        }
+#if defined(__linux__)
+        use_microphone = true;
+#else
+        authorizing = true;
+        tasks.Launch([=]() -> Task<void> {
+          auto permission = co_await app.CheckPermissionAsync(Permission::Microphone);
+          if (permission != PermissionStatus::Granted) {
+            permission = co_await app.RequestPermissionAsync(Permission::Microphone);
+          }
+          authorizing = false;
+          use_microphone = permission == PermissionStatus::Granted;
+          if (permission != PermissionStatus::Granted) message = std::string("Microphone access was denied");
+        });
+#endif
+      }).With(Enabled(!busy)),
+      Checkbox("System audio", system_audio_available && use_system_audio)
+          .OnChanged([use_system_audio](bool enabled) { use_system_audio = enabled; })
+          .With(Enabled(!busy && system_audio_available)),
+      current ? Button("Finish recording").OnClick([current, message] {
+        current->RequestStop();
+        message = std::string("Finalizing MP4");
+      }) : Button("Record MP4").OnClick([=] {
+        if (!session) return;
+        const auto active = std::make_shared<capture::DesktopRecorder>(session);
+        const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+        const auto file = app.Directories().temporary_directory.Child("desktop-recording-" + std::to_string(stamp) + ".mp4");
+        capture::RecordingOptions options{.region = region};
+        if (use_microphone) options.microphone = microphone;
+        if (system_audio_available && use_system_audio) {
+          options.system_audio = capture::SystemAudioScope::DefaultOutputDevice;
+        }
+        recorder = active;
+        message = std::string("Recording");
+        tasks.Launch([active, file, options = std::move(options), recorder, output, message]() mutable -> Task<void> {
+          const auto result = co_await active->RecordAsync(file, std::move(options));
+          recorder = std::shared_ptr<capture::DesktopRecorder>{};
+          if (result.Succeeded()) {
+            const std::optional<File> previous = output;
+            output = file;
+            message = std::string("Recording ready to save");
+            if (previous) (void)co_await previous->DeleteAsync();
+          } else {
+            message = result.Error().message;
+          }
+        });
+      }).With(Enabled(can_start)),
+      Button("Save MP4").OnClick([=] {
+        const std::optional<File> file = output;
+        if (!file) return;
+        saving = true;
+        tasks.Launch([=]() -> Task<void> {
+          if (co_await picker->SaveFileAsync(*file, {.suggested_name = "desktop-recording.mp4"})) {
+            message = std::string("Recording saved");
+            output = std::optional<File>{};
+            (void)co_await file->DeleteAsync();
+          }
+          saving = false;
+        });
+      }).With(Enabled(last_file && !busy && picker->CanSaveFiles())),
+    }.With(Spacing(8), CrossAlign(CrossAxisAlignment::Center)),
+    Text(microphone_enabled && microphone_status.error && !current ? microphone_status.error->message : feedback,
+         TextRole::Label).LineLimit(1).Overflow(TextOverflow::Ellipsis),
+  }.With(Spacing(4));
+}
+#endif
+
 [[huxerui::composable]] View Preview() {
   const std::shared_ptr<Model> model = UseState(std::make_shared<Model>());
   const auto sources = UseState(SourceList{});
@@ -220,6 +331,7 @@ std::string ReadBitmap(const capture::DesktopCaptureSession* session, capture::C
   };
   const auto stop = [=] {
     const std::optional<WindowHandle> window = viewfinder;
+    if (model->session) model->session->Stop();
     model->session.reset();
     ++model->session_generation;
     model->scan_region.reset();
@@ -251,6 +363,7 @@ std::string ReadBitmap(const capture::DesktopCaptureSession* session, capture::C
     const auto region = capture::CaptureRegion::InDesktop(area);
     model->scan_region = region;
     if (display->id != model->followed_display) {
+      if (model->session) model->session->Stop();
       model->session.reset();
       ++model->session_generation;
       model->followed_display = display->id;
@@ -382,6 +495,7 @@ std::string ReadBitmap(const capture::DesktopCaptureSession* session, capture::C
     return [poll, scan, model, viewfinder] {
       scan.Cancel();
       poll.Cancel();
+      if (model->session) model->session->Stop();
       model->session.reset();
       const std::optional<WindowHandle>& window = viewfinder;
       if (window && window->IsOpen()) {
@@ -485,6 +599,10 @@ std::string ReadBitmap(const capture::DesktopCaptureSession* session, capture::C
         readback = ReadBitmap(model->session.get(), region);
       }).With(Enabled(static_cast<bool>(image))),
     }.With(Spacing(10), CrossAlign(CrossAxisAlignment::Center)),
+#if defined(HUXERUI_DESKTOP_CAPTURE_PREVIEW_RECORDING)
+    RecordingControls(model->session, model->scan_region.value_or(capture::CaptureRegion{}),
+                      static_cast<bool>(image)),
+#endif
   }.With(Padding(EdgeInsets::Symmetric(24, 18)), Spacing(12), CrossAlign(CrossAxisAlignment::Stretch));
 }
 
@@ -497,7 +615,14 @@ View App() {
 const Application application{
     App,
     {
+#if defined(HUXERUI_DESKTOP_CAPTURE_PREVIEW_RECORDING)
+        .window = {.title = "Lib-DesktopCapture Preview", .initial_size = {672, 620}, .resizable = false},
+#else
         .window = {.title = "Lib-DesktopCapture Preview", .initial_size = {672, 540}, .resizable = false},
+#endif
         .show_debug_overlay = false,
+#if defined(HUXERUI_DESKTOP_CAPTURE_PREVIEW_RECORDING)
+        .application_hooks = {audio::Install},
+#endif
     }
 };

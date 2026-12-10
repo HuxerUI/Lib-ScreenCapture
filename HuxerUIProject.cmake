@@ -8,7 +8,7 @@ if (HUXERUI_PROJECT_PLAN_OUTPUT)
 {
   "schema": 1,
   "kind": "library",
-  "name": "Lib-DesktopCapture",
+  "name": "Lib-ScreenCapture",
   "id": "org.huxerui.lib.desktopcapture",
   "target": "lib_desktop_capture",
   "namespace": "huxerui::desktop_capture",

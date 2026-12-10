@@ -20,5 +20,7 @@
   <string>Lib-DesktopCapture Preview</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Include microphone audio in a desktop recording.</string>
 </dict>
 </plist>

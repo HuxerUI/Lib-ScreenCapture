@@ -181,6 +181,8 @@ struct CapturedFrame {
   std::optional<Rect> desktop_bounds;
   /// Session-local revision starting at one. It advances when the full frame's pixels or desktop bounds change.
   std::uint64_t revision = 0;
+  /// Time of the retained pixels on the local monotonic clock, when the backend can establish it.
+  std::optional<std::chrono::steady_clock::time_point> capture_time;
 
   /// @brief Resolves a region to the frame's pixel grid.
   /// @param region Region to map. The default covers the full frame.

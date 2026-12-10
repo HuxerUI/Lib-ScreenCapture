@@ -149,7 +149,8 @@ struct DesktopCaptureSession::Impl {
           if (new_pixels || geometry_changed) {
             const auto revision = latest ? latest->revision + 1 : 1;
             latest = CapturedFrame{
-                new_pixels ? std::move(sample->pixels) : latest->pixels, sample->desktop_bounds, revision};
+                new_pixels ? std::move(sample->pixels) : latest->pixels, sample->desktop_bounds, revision,
+                new_pixels ? sample->capture_time : latest->capture_time};
             changed = true;
           }
         }

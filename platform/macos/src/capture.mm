@@ -5,6 +5,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include "capture_internal.h"
+#include "capture_clock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -289,8 +290,11 @@ public:
       if (!pixels) {
         return std::nullopt;
       }
+      const auto pts = CMTimeConvertScale(CMSampleBufferGetPresentationTimeStamp(sample.get()), 1'000'000'000,
+                                          kCMTimeRoundingMethod_Default);
       return CapturedFrame{detail::CopyPixels(crop.width, crop.height,
-          pixels + static_cast<std::size_t>(crop.y) * stride + crop.x * 4, stride, window), bounds};
+          pixels + static_cast<std::size_t>(crop.y) * stride + crop.x * 4, stride, window), bounds, 0,
+          CMTIME_IS_NUMERIC(pts) ? detail::MapHostTime(std::chrono::nanoseconds(pts.value)) : std::nullopt};
     }
   }
 

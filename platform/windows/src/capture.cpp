@@ -1,4 +1,5 @@
 #include "capture_internal.h"
+#include "capture_clock.h"
 
 #include <algorithm>
 #include <atomic>
@@ -260,6 +261,7 @@ public:
     if (auto next = pool_.TryGetNextFrame()) {
       frame = std::move(next);
     }
+    const auto capture_time = detail::MapHostTime(frame.SystemRelativeTime());
     const auto size = frame.ContentSize();
     if (size.Width <= 0 || size.Height <= 0) {
       return std::nullopt;
@@ -279,7 +281,7 @@ public:
       pool_.Recreate(capture_device_, format_, 2, size);
       size_ = size;
     }
-    return CapturedFrame{std::move(bitmap), bounds};
+    return CapturedFrame{std::move(bitmap), bounds, 0, capture_time};
   }
 
 private:

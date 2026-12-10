@@ -358,6 +358,8 @@ private:
   }
 
   std::optional<CapturedFrame> ReadFrame() {
+    // Record when the stream delivered a buffer, before copying its pixels.
+    const auto capture_time = std::chrono::steady_clock::now();
     pw_buffer* newest = nullptr;
     while (auto* next = pw_stream_dequeue_buffer(stream_)) {
       if (newest) {
@@ -413,7 +415,7 @@ private:
     const auto* pixels = static_cast<const std::byte*>(data.data) + offset;
     had_frame_ = true;
     return CapturedFrame{CopyPixels(region.width, region.height,
-        pixels + static_cast<std::size_t>(region.y) * stride + region.x * 4, stride, alpha, bgra), {}};
+        pixels + static_cast<std::size_t>(region.y) * stride + region.x * 4, stride, alpha, bgra), {}, 0, capture_time};
   }
 
   bool core_error_ = false;

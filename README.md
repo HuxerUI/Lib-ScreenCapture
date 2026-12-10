@@ -1,8 +1,9 @@
-# Lib-DesktopCapture
+# Lib-ScreenCapture
 
-Lib-DesktopCapture is a C++20 library for display and window capture on Windows, macOS, and Linux. It retains
-the latest full frame so a HuxerUI `ExternalTexture` preview and on-demand `Bitmap` reads can share one capture
-session. Applications link `HuxerUI::DesktopCapture` and use the `huxerui::desktop_capture` namespace.
+Lib-ScreenCapture is a C++20 library for display and window capture on Windows, macOS, and Linux, with optional
+desktop recording. It retains the latest full frame so a HuxerUI `ExternalTexture` preview and on-demand `Bitmap`
+reads can share one capture session. Applications link `HuxerUI::DesktopCapture` and use the
+`huxerui::desktop_capture` namespace.
 [HuxerUI](https://github.com/HuxerUI/HuxerUI) · [Public API](include/huxerui/desktop_capture.h)
 
 ## Integration
@@ -13,12 +14,12 @@ your application target, add **one** of the following declarations. Replace `my_
 ### Git tag
 
 Replace `<release-tag>` with the plain name of a published Git tag that contains the library sources.
-[Git tags](https://github.com/HuxerUI/Lib-DesktopCapture/tags)
+[Git tags](https://github.com/HuxerUI/Lib-ScreenCapture/tags)
 
 ```cmake
 huxerui_use_library(my_app
     TARGET HuxerUI::DesktopCapture
-    URL "https://github.com/HuxerUI/Lib-DesktopCapture.git"
+    URL "https://github.com/HuxerUI/Lib-ScreenCapture.git"
     TAG "<release-tag>"
 )
 ```
@@ -26,12 +27,12 @@ huxerui_use_library(my_app
 ### Git commit
 
 Replace `<full-commit-sha>` with the full 40-character SHA of a commit that contains the library sources.
-[Commit history](https://github.com/HuxerUI/Lib-DesktopCapture/commits/main/)
+[Commit history](https://github.com/HuxerUI/Lib-ScreenCapture/commits/main/)
 
 ```cmake
 huxerui_use_library(my_app
     TARGET HuxerUI::DesktopCapture
-    URL "https://github.com/HuxerUI/Lib-DesktopCapture.git"
+    URL "https://github.com/HuxerUI/Lib-ScreenCapture.git"
     COMMIT "<full-commit-sha>"
 )
 ```
@@ -43,7 +44,7 @@ Use `PATH` to build against a local checkout, such as a library directory beside
 ```cmake
 huxerui_use_library(my_app
     TARGET HuxerUI::DesktopCapture
-    PATH "${CMAKE_CURRENT_SOURCE_DIR}/../Lib-DesktopCapture"
+    PATH "${CMAKE_CURRENT_SOURCE_DIR}/../Lib-ScreenCapture"
 )
 ```
 
@@ -131,6 +132,40 @@ in BGRx, BGRA, RGBx, or RGBA format.
 On Windows, the display affinity set for excluded windows also applies to other compatible capture tools
 while the session is active.
 
+## Recording
+
+Set `HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING=ON` before adding the library, then link the optional
+`HuxerUI::DesktopRecording` target. Include [`<huxerui/desktop_recording.h>`](include/huxerui/desktop_recording.h).
+The target uses Lib-Media for H.264, AAC, and MP4 output and Lib-AudioCapture for microphone input.
+On Linux, install the libpulse development package and the GStreamer video plugins that provide
+`x264enc` and `h264parse`. Recording audio also requires `avenc_aac` and `aacparse`.
+
+```cmake
+set(HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING ON)
+huxerui_use_library(my_app
+    TARGET HuxerUI::DesktopRecording
+    PATH "${CMAKE_CURRENT_SOURCE_DIR}/../Lib-ScreenCapture"
+)
+```
+
+Pass a shared, running `DesktopCaptureSession` to `DesktopRecorder` and launch `RecordAsync()` on the
+application thread with a new output file. The recorder uses the specified region of the full frame and continues
+the video timeline over still frames. It repeats the last row or column when the region has odd dimensions.
+Call `RequestStop()` to request a common cutoff. Await the original task
+to observe the result after the encoder and muxer finish.
+
+Pass an active, authorized microphone session using capture-timed, signed 16-bit interleaved mono or stereo PCM.
+Query `QuerySystemAudioScopes()` after capture starts to discover system audio. Windows supports the default
+playback endpoint through WASAPI loopback.
+On Linux, including Wayland, system audio uses the default output monitor exposed by the PulseAudio server or its
+PipeWire compatibility service. The selected-source audio scope and macOS system audio are currently unavailable.
+When both audio sources are selected, the recorder aligns them on the recording timeline and mixes them into
+one stereo AAC track. The application owns microphone permission and recording controls.
+
+Recording verification covers X11 preview export with system audio and synthetic microphone mixing, and Windows
+H.264 and MP4 output with test frames at 2560 × 1600 and 3840 × 2160. Wayland and macOS recording are pending
+runtime verification.
+
 ## Preview
 
 The [preview application](examples/preview) demonstrates live capture, region selection, Bitmap readback,
@@ -147,6 +182,10 @@ dimensions of that crop. The example follows the display containing the largest 
 On Wayland, open the system picker with **Choose source**. On X11, select a source and choose **Start source**.
 Then draw a rectangle around the code in the fitted preview.
 The example generates the sample and decodes the captured region with [Lib-QRCode](https://github.com/HuxerUI/Lib-QRCode).
+
+The standalone Preview also enables desktop recording. Start a capture, choose the available audio inputs, and select
+**Record MP4**. Select **Finish recording** and **Save MP4** to export the finalized file. When building the preview
+from the library root, enable `HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING` to include those controls.
 
 ### Verification
 
@@ -178,4 +217,4 @@ physical mixed-DPI display setup is pending.
 
 ## License
 
-Lib-DesktopCapture is distributed under the [MIT License](LICENSE).
+Lib-ScreenCapture is distributed under the [MIT License](LICENSE).

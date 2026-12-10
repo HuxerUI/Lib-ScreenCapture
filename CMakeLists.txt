@@ -16,7 +16,7 @@ if (HUXERUI_PROJECT_PLAN_ONLY)
 endif ()
 
 if (NOT (WIN32 OR (APPLE AND NOT IOS) OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
-    message(FATAL_ERROR "Lib-DesktopCapture requires a Windows, macOS, or Linux target")
+    message(FATAL_ERROR "Lib-ScreenCapture requires a Windows, macOS, or Linux target")
 endif ()
 
 file(GLOB_RECURSE LIBRARY_SOURCE_FILES CONFIGURE_DEPENDS
@@ -61,7 +61,12 @@ huxerui_add_library(huxerui_desktopcapture
 
 add_library(HuxerUI::DesktopCapture ALIAS huxerui_desktopcapture)
 
+option(HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING "Build the optional desktop recording library" OFF)
+
 if (HUXERUI_LIBRARY_GRAPH_ONLY)
+    if (HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING)
+        add_subdirectory(recording)
+    endif ()
     return()
 endif ()
 
@@ -91,6 +96,10 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     pkg_check_modules(CAPTURE_PORTAL REQUIRED IMPORTED_TARGET gio-unix-2.0 libpipewire-0.3)
     target_link_libraries(huxerui_desktopcapture PRIVATE
             PkgConfig::CAPTURE_GTK PkgConfig::CAPTURE_X11 PkgConfig::CAPTURE_PORTAL)
+endif ()
+
+if (HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING)
+    add_subdirectory(recording)
 endif ()
 
 option(HUXERUI_DESKTOP_CAPTURE_BUILD_EXAMPLE "Build the desktop capture preview and verification program" OFF)

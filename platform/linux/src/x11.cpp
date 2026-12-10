@@ -243,6 +243,7 @@ public:
     }
     PixelRect rect{is_window ? 0 : static_cast<int>(bounds->x), is_window ? 0 : static_cast<int>(bounds->y),
                    static_cast<int>(bounds->width), static_cast<int>(bounds->height)};
+    const auto request_time = std::chrono::steady_clock::now();
     const auto reply = Owned(xcb_get_image_reply(connection_, xcb_get_image(connection_, XCB_IMAGE_FORMAT_Z_PIXMAP,
         drawable, rect.x, rect.y, rect.width, rect.height, ~0u), nullptr));
     if (!reply) {
@@ -251,7 +252,9 @@ public:
       }
       return std::nullopt;
     }
-    return CapturedFrame{ReadImage(connection_, *reply, visual, rect, is_window), bounds};
+    // The server processes the read between the request and receipt of its reply.
+    const auto capture_time = request_time + (std::chrono::steady_clock::now() - request_time) / 2;
+    return CapturedFrame{ReadImage(connection_, *reply, visual, rect, is_window), bounds, 0, capture_time};
   }
 
 private:

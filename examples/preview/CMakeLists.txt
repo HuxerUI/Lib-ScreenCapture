@@ -49,10 +49,18 @@ huxerui_configure_project_app(example_lib_desktop_capture)
 if (TARGET HuxerUI::DesktopCapture)
     huxerui_use_library(example_lib_desktop_capture TARGET HuxerUI::DesktopCapture)
 else ()
+    option(HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING "Build the optional desktop recording library" ON)
     huxerui_use_library(example_lib_desktop_capture
             TARGET HuxerUI::DesktopCapture
             PATH "${CMAKE_CURRENT_SOURCE_DIR}/../.."
     )
+endif ()
+
+if (TARGET HuxerUI::DesktopRecording)
+    huxerui_use_library(example_lib_desktop_capture TARGET HuxerUI::DesktopRecording)
+    if (NOT HUXERUI_LIBRARY_GRAPH_ONLY)
+        target_compile_definitions(example_lib_desktop_capture PRIVATE HUXERUI_DESKTOP_CAPTURE_PREVIEW_RECORDING)
+    endif ()
 endif ()
 
 if (TARGET HuxerUI::QRCode)
