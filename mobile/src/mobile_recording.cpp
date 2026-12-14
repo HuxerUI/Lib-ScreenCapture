@@ -38,7 +38,7 @@ void RecordingOperation::Update(RecordingPhase phase, std::chrono::microseconds 
 
 void RecordingOperation::Finish(Result result) {
   if (status_.phase == RecordingPhase::Idle) return;
-  status_ = {RecordingPhase::Idle, result.Succeeded() ? result.Value().duration : std::chrono::microseconds{}};
+  status_ = {RecordingPhase::Idle, result.Succeeded() ? result->duration : std::chrono::microseconds{}};
   // Release the application-wide recording slot before completing the task. Keep the operation and
   // its stop callback alive until Complete() returns.
   auto stop = std::move(stop_);

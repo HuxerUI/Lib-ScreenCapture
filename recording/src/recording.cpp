@@ -383,7 +383,7 @@ Task<RecordingResult<RecordingSummary>> DesktopRecorder::RecordAsync(File destin
             return Result::Failure({RecordingErrorCode::EncodingFailed, error.what()});
           }
         }();
-        impl->Publish(RecordingPhase::Idle, result.Succeeded() ? result.Value().duration : microseconds{});
+        impl->Publish(RecordingPhase::Idle, result.Succeeded() ? result->duration : microseconds{});
         complete.Complete(result);
       }).detach();
       return [impl, generation] { impl->RequestStop(generation); };
