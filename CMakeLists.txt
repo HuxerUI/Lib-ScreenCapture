@@ -11,9 +11,6 @@ endif ()
 project(lib_desktop_capture VERSION 0.1.0 LANGUAGES NONE)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/HuxerUIProject.cmake")
-if (HUXERUI_PROJECT_PLAN_ONLY)
-    return()
-endif ()
 
 if (ANDROID OR IOS OR HUXERUI_LIBRARY_GRAPH_ONLY)
     add_subdirectory(mobile)
@@ -55,18 +52,30 @@ if (APPLE AND NOT IOS)
             "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos/src/*.mm"
     )
     list(APPEND LIBRARY_SOURCE_FILES ${LIBRARY_MACOS_SOURCE_FILES})
+elseif (IOS)
+    file(GLOB_RECURSE LIBRARY_IOS_SOURCE_FILES CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.cc"
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.cxx"
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.mm"
+    )
+    list(APPEND LIBRARY_SOURCE_FILES ${LIBRARY_IOS_SOURCE_FILES})
 endif ()
 
 huxerui_add_library(huxerui_desktopcapture
         SOURCES
             ${LIBRARY_SOURCE_FILES}
-        RESOURCES
-            resources
-        RESOURCE_NAMESPACE
-            huxerui_desktopcapture
+        PUBLIC_INCLUDES
+            "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+            "$<INSTALL_INTERFACE:include>"
 )
 
 add_library(HuxerUI::DesktopCapture ALIAS huxerui_desktopcapture)
+
+huxerui_add_resources(huxerui_desktopcapture
+        ROOT resources
+        NAMESPACE huxerui_desktopcapture
+)
 
 option(HUXERUI_DESKTOP_CAPTURE_BUILD_RECORDING "Build the optional desktop recording library" OFF)
 
@@ -77,10 +86,6 @@ if (HUXERUI_LIBRARY_GRAPH_ONLY)
     return()
 endif ()
 
-target_include_directories(huxerui_desktopcapture PUBLIC
-        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
-        "$<INSTALL_INTERFACE:include>"
-)
 target_include_directories(huxerui_desktopcapture PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(huxerui_desktopcapture PUBLIC cxx_std_20)
 find_package(Threads REQUIRED)
