@@ -15,16 +15,11 @@ endif ()
 
 if (TARGET HuxerUI::AudioCapture)
     huxerui_use_library(huxerui_desktoprecording PUBLIC TARGET HuxerUI::AudioCapture)
-elseif (EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../Lib-AudioCapture/CMakeLists.txt")
-    huxerui_use_library(huxerui_desktoprecording PUBLIC
-        TARGET HuxerUI::AudioCapture
-        PATH "${CMAKE_CURRENT_LIST_DIR}/../../Lib-AudioCapture"
-    )
 else ()
     huxerui_use_library(huxerui_desktoprecording PUBLIC
         TARGET HuxerUI::AudioCapture
         URL "https://github.com/HuxerUI/Lib-AudioCapture.git"
-        COMMIT "7ded1623272936fc1ccede7932102b045a9fcf23"
+        COMMIT "b08c8c2f48837ba64b31defc16b9810415ae93c1"
     )
 endif ()
 
