@@ -284,7 +284,7 @@ std::string ReadBitmap(const capture::DesktopCaptureSession* session, capture::C
         if (!file) return;
         saving = true;
         tasks.Launch([=]() -> Task<void> {
-          if (co_await picker->SaveFileAsync(*file, {.suggested_name = "desktop-recording.mp4"})) {
+          if ((co_await picker->SaveFileAsync(*file, {.suggested_name = "desktop-recording.mp4"})).saved) {
             message = std::string("Recording saved");
             output = std::optional<File>{};
             (void)co_await file->DeleteAsync();

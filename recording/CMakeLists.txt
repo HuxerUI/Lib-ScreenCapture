@@ -9,7 +9,7 @@ else ()
     huxerui_use_library(huxerui_desktoprecording
         TARGET HuxerUI::Media
         URL "https://github.com/HuxerUI/Lib-Media.git"
-        COMMIT "f92310ad291ca9afc906bcb4c9108a9af92c1d61"
+        COMMIT "331d4ca0931e06fbe393d073ac0443c199838a7e"
     )
 endif ()
 
@@ -24,7 +24,7 @@ else ()
     huxerui_use_library(huxerui_desktoprecording PUBLIC
         TARGET HuxerUI::AudioCapture
         URL "https://github.com/HuxerUI/Lib-AudioCapture.git"
-        COMMIT "94a5962c56ba1adbb6bebb1ab4bceb1e090627bc"
+        COMMIT "7ded1623272936fc1ccede7932102b045a9fcf23"
     )
 endif ()
 

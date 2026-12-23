@@ -78,6 +78,6 @@ else ()
     huxerui_use_library(example_lib_desktop_capture
             TARGET HuxerUI::QRCode
             URL "https://github.com/HuxerUI/Lib-QRCode.git"
-            TAG "v0.1.1"
+            COMMIT "a1890ab631f2b37edef0baaf521ac8793a31b9d2"
     )
 endif ()
