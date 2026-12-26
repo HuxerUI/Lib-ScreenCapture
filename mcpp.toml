@@ -1,0 +1,67 @@
+[package]
+namespace   = "huxerui"
+name        = "screencapture"
+version     = "0.1.0"
+standard    = "c++23"
+license     = "MIT"
+repo        = "https://github.com/HuxerUI/Lib-ScreenCapture"
+description = "Cross-platform desktop screen/window capture and mobile screen recording library for HuxerUI"
+
+# The library's public identity. `huxerui_desktopcapture` matches CMake's resource namespace.
+# Hand-maintained modules/screencapture.cppm exports both `huxerui::desktop_capture` (desktop)
+# and `huxerui::mobile_capture` (Android/iOS) while omitting optional `desktop_recording.h`
+# (which requires HuxerUI::Media and HuxerUI::AudioCapture, OFF by default in CMake).
+[package.metadata.huxerui]
+library         = "HuxerUI::DesktopCapture"
+resources       = "resources"
+name            = "ScreenCapture"
+id              = "org.huxerui.lib.screencapture"
+namespace       = "huxerui::desktop_capture"
+cpp_modules_gen = false
+
+# Android mobile recording Java host and manifest live under `mobile/platform/android/`.
+[package.metadata.dist-apk]
+package      = "org.huxerui.lib.screencapture"
+java_sources = ["mobile/platform/android/src/main/java"]
+manifest     = "mobile/platform/android/src/main/AndroidManifest.xml"
+
+[dependencies]
+huxerui.huxerui = "0.9.6"
+
+[targets.huxerui_desktopcapture]
+kind = "lib"
+
+# The module an mcpp consumer imports (`import huxerui.screencapture;`).
+[lib]
+path = "modules/screencapture.cppm"
+
+[build]
+# build.mcpp selects desktop vs mobile sources and calls huxerui::rules::configure().
+sources              = []
+include_dirs         = ["include", "src", "mobile/src"]
+private_include_dirs = ["src", "mobile/src"]
+
+[target.windows.build]
+defines = ["NOMINMAX", "WIN32_LEAN_AND_MEAN"]
+
+[target.windows.runtime]
+libraries = ["d3d11", "dwmapi", "runtimeobject", "windowsapp"]
+
+[target.macos.build]
+cxxflags = ["-fobjc-arc"]
+ldflags  = ["-weak_framework", "ScreenCaptureKit"]
+
+[target.macos.runtime]
+frameworks = ["AppKit", "CoreGraphics", "CoreMedia", "CoreVideo"]
+
+[target.'cfg(os = "ios")'.build]
+cxxflags = ["-fobjc-arc"]
+
+[target.'cfg(os = "ios")'.runtime]
+frameworks = ["AVFoundation", "CoreMedia", "CoreVideo", "AudioToolbox", "ReplayKit", "UIKit"]
+
+[target.'cfg(env = "android")'.runtime]
+libraries = ["android"]
+
+[target.'cfg(all(os = "linux", not(env = "android")))'.runtime]
+libraries = ["pthread"]

@@ -1,0 +1,101 @@
+// Select desktop capture or mobile recording sources and configure platform dependencies.
+
+import std;
+import mcpp;
+import huxerui.rules;
+
+namespace {
+
+std::string quote(std::string_view value) {
+    std::string result = "'";
+    for (const char ch : value) {
+        if (ch == '\'') {
+            result += "'\\''";
+        } else {
+            result += ch;
+        }
+    }
+    return result + "'";
+}
+
+bool configure_linux() {
+    for (const char* var : {"PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_SYSROOT_DIR"}) {
+        mcpp::rerun_if_env_changed(var);
+    }
+    const std::string output = std::string(mcpp::out_dir()) + "/screencapture-pkg-config.txt";
+    const std::string command =
+        "pkg-config --cflags --libs 'gtk4 >= 4.14' xcb xcb-randr xcb-composite gio-unix-2.0 libpipewire-0.3 > " +
+        quote(output) + " 2>&1";
+    const bool success = std::system(command.c_str()) == 0;
+    std::ifstream flags(output);
+    if (!success || !flags) {
+        std::cerr << "Lib-ScreenCapture: Linux build requires gtk4 >= 4.14, xcb, xcb-randr, "
+                     "xcb-composite, gio-unix-2.0, and libpipewire-0.3 via pkg-config.\n";
+        if (flags) {
+            std::cerr << flags.rdbuf();
+        }
+        return false;
+    }
+    std::string flag;
+    while (flags >> flag) {
+        if (flag.starts_with("-I")) {
+            mcpp::include_dir(flag.substr(2).c_str());
+        } else if (flag.starts_with("-L")) {
+            mcpp::link_search(flag.substr(2).c_str());
+        } else if (flag.starts_with("-l")) {
+            mcpp::link_lib(flag.substr(2).c_str());
+        } else if (flag.starts_with("-Wl,")) {
+            mcpp::link_flag(flag.c_str());
+        } else if (flag == "-pthread" || flag.starts_with("-msse") || flag.starts_with("-mfpmath")) {
+            // Dialect flags belong to the whole graph rather than one package's BMI.
+        } else {
+            mcpp::cxxflag(flag.c_str());
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+int main() {
+    const std::string_view os = mcpp::target_os();
+    const std::string_view env = mcpp::target_env();
+
+    huxerui::rules::options options;
+    if (env == "android") {
+        options.sources = {
+            "mobile/src/mobile_recording.cpp",
+            "mobile/platform/android/src/main/cpp/recording.cpp",
+        };
+    } else if (os == "ios") {
+        options.sources = {
+            "mobile/src/mobile_recording.cpp",
+            "mobile/platform/ios/src/mobile_recording_ios.mm",
+        };
+    } else if (os == "windows") {
+        options.sources = {
+            "src/lib_desktop_capture.cpp",
+            "platform/windows/src/capture.cpp",
+        };
+    } else if (os == "macos") {
+        options.sources = {
+            "src/lib_desktop_capture.cpp",
+            "platform/macos/src/capture.mm",
+        };
+    } else if (os == "linux") {
+        if (!configure_linux()) {
+            return 1;
+        }
+        options.sources = {
+            "src/lib_desktop_capture.cpp",
+            "platform/linux/src/capture.cpp",
+            "platform/linux/src/wayland.cpp",
+            "platform/linux/src/x11.cpp",
+        };
+    } else {
+        std::cerr << "Lib-ScreenCapture supports Windows, macOS, Linux, Android, and iOS.\n";
+        return 1;
+    }
+
+    return huxerui::rules::configure(std::move(options)) ? 0 : 1;
+}
