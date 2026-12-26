@@ -26,7 +26,7 @@ java_sources = ["mobile/platform/android/src/main/java"]
 manifest     = "mobile/platform/android/src/main/AndroidManifest.xml"
 
 [dependencies]
-huxerui.huxerui = "0.9.6"
+huxerui.huxerui = "0.9.7"
 
 [targets.huxerui_desktopcapture]
 kind = "lib"
